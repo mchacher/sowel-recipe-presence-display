@@ -92,7 +92,8 @@ interface RecipeDefinition {
 // ============================================================
 
 const BRIGHTNESS_ORDER_CATEGORY = "set_display_brightness";
-const WAKE_ORDER_CATEGORY = "display_wake";
+/** Sowel spec 271: `wake`, called `display_wake` before 1.110.0. */
+const WAKE_ORDER_CATEGORIES: readonly string[] = ["wake", "display_wake"];
 const ABSENCE_MIN_MS = 30 * 1000;
 const ABSENCE_MAX_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_ABSENCE = "5m";
@@ -116,7 +117,7 @@ export function resolveBrightnessAlias(
 }
 
 /**
- * Spec 122 — resolve the alias for the `display_wake` order.  The
+ * Spec 122 — resolve the alias for the wake order.  The
  * recipe dispatches this on motion-resumed; the firmware reads its
  * own NVS `user_pct` and restores the panel to the user's preferred
  * brightness — the recipe never has to know the value.
@@ -125,7 +126,7 @@ export function resolveWakeAlias(
   orderBindings: ReadonlyArray<{ alias: string; category?: string }>,
 ): string | null {
   for (const b of orderBindings) {
-    if (b.category === WAKE_ORDER_CATEGORY) return b.alias;
+    if (b.category && WAKE_ORDER_CATEGORIES.includes(b.category)) return b.alias;
   }
   return null;
 }
@@ -164,7 +165,7 @@ function slots(): RecipeSlotDef[] {
     },
     // Spec 122 — no `wake_brightness` slot.  The firmware owns the
     // wake level via NVS `user_pct`; the recipe dispatches
-    // `display_wake` (no value) and the firmware restores the user's
+    // the wake order (no value) and the firmware restores the user's
     // preference.
   ];
 }
@@ -245,7 +246,7 @@ const recipe: RecipeDefinition = {
       // user gets a clear error instead of a silent never-wake.
       if (!resolveWakeAlias(eq.orderBindings)) {
         throw new Error(
-          `Display "${eq.name}" has no order of category "${WAKE_ORDER_CATEGORY}" — firmware too old, upgrade to a build advertising "wake": true`,
+          `Display "${eq.name}" has no order of category "${WAKE_ORDER_CATEGORIES[0]}" — firmware too old, upgrade to a build advertising "wake": true`,
         );
       }
     }
@@ -301,7 +302,7 @@ const recipe: RecipeDefinition = {
       }
     };
 
-    // Spec 122 — dispatch `display_wake` (no value).  The firmware reads
+    // Spec 122 — dispatch the wake order (no value).  The firmware reads
     // its NVS `user_pct` and restores the panel to the user's preferred
     // brightness.  The recipe never has to know the value.
     const dispatchWake = () => {
