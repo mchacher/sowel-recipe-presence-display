@@ -22,6 +22,7 @@ function makeCtx(opts: {
   displayMissing?: boolean;
   brightnessAlias?: string | null;
   wakeAlias?: string | null;
+  wakeCategory?: string;
 } = {}) {
   const orders: MockOrder[] = [];
   const motion = opts.motion ?? true;
@@ -50,7 +51,7 @@ function makeCtx(opts: {
           orderBindings.push({ alias: brightnessAlias, category: "set_display_brightness" });
         }
         if (wakeAlias) {
-          orderBindings.push({ alias: wakeAlias, category: "display_wake" });
+          orderBindings.push({ alias: wakeAlias, category: opts.wakeCategory ?? "wake" });
         }
         return {
           id,
@@ -131,23 +132,24 @@ describe("resolveBrightnessAlias", () => {
 });
 
 describe("resolveWakeAlias", () => {
-  it("returns the alias of the display_wake order", () => {
+  // Sowel spec 271: `display_wake` until 1.110.0, `wake` since.
+  it.each(["wake", "display_wake"])("returns the alias of the %s order", (category) => {
     const a = resolveWakeAlias([
       { alias: "bright", category: "set_display_brightness" },
-      { alias: "wake", category: "display_wake" },
+      { alias: "reveil", category },
     ]);
-    expect(a).toBe("wake");
+    expect(a).toBe("reveil");
   });
 
-  it("returns null when no display_wake order exists", () => {
+  it("returns null when no wake order exists", () => {
     expect(resolveWakeAlias([{ alias: "bright", category: "set_display_brightness" }])).toBeNull();
     expect(resolveWakeAlias([])).toBeNull();
   });
 });
 
 describe("validate", () => {
-  it("accepts a valid configuration", () => {
-    const { ctx } = makeCtx();
+  it.each(["wake", "display_wake"])("accepts a display whose order is %s", (wakeCategory) => {
+    const { ctx } = makeCtx({ wakeCategory });
     expect(() => recipe.validate(VALID_PARAMS, ctx as never)).not.toThrow();
   });
 
@@ -177,10 +179,10 @@ describe("validate", () => {
     );
   });
 
-  it("refuses a display without the display_wake order (older firmware)", () => {
+  it("refuses a display without the wake order (older firmware)", () => {
     const { ctx } = makeCtx({ wakeAlias: null });
     expect(() => recipe.validate(VALID_PARAMS, ctx as never)).toThrow(
-      /no order of category "display_wake".*upgrade/i,
+      /no order of category "wake".*upgrade/i,
     );
   });
 
